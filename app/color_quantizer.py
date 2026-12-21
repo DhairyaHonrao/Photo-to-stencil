@@ -2,11 +2,8 @@
 import cv2
 import numpy as np
 
-from pathlib import Path
-from image_loader import load_image
 
-
-def quantize_colors(image, number_of_colors=5):
+def quantize_colors(image, number_of_colors=6):
     """
     Reduce an image to a fixed number of representative colours.
     """
@@ -37,17 +34,24 @@ def quantize_colors(image, number_of_colors=5):
         cv2.KMEANS_PP_CENTERS
     )
 
-    print("Clustering completed!")
+    print("\nClustering completed!")
     print("Number of colour clusters:", len(centers))
 
     # Convert cluster centres into 8-bit colour values
     centers = np.uint8(centers)
+
+    # Count pixels belonging to each cluster
     pixel_counts = np.bincount(labels.flatten())
 
     print("\nDetected colour palette:")
 
     for i, color in enumerate(centers):
-        print(f"Colour {i + 1}: BGR {color}, Pixels: {pixel_counts[i]}")
+        print(
+            f"Colour {i + 1}: "
+            f"BGR {color}, "
+            f"Pixels: {pixel_counts[i]}"
+        )
+
     # Replace every pixel with its assigned cluster colour
     quantized_pixels = centers[labels.flatten()]
 
@@ -58,43 +62,3 @@ def quantize_colors(image, number_of_colors=5):
     label_map = labels.reshape((height, width))
 
     return quantized_image, label_map, centers
-
-
-
-if __name__ == "__main__":
-    project_folder = Path(__file__).resolve().parent.parent
-    image_path = project_folder / "examples" / "Tiger.png"
-
-    image = load_image(image_path)
-
-    if image is None:
-        print("Error: Could not load image!")
-    else:
-        result, label_map, centers = quantize_colors(
-       image,
-       number_of_colors=5
-        )
-        output_path = project_folder / "output" / "tiger_5_colors.png"
-
-        cv2.imwrite(str(output_path), result)
-        # Generate an individual mask for each colour
-        for i in range(len(centers)):
-
-            mask = np.where(label_map == i, 255, 0).astype(np.uint8)
-            # Inspect mask pixel distribution
-            white_pixels = np.count_nonzero(mask == 255)
-            black_pixels = np.count_nonzero(mask == 0)
-
-            print(f"Colour {i + 1}:")
-            print(f"White pixels: {white_pixels}")
-            print(f"Black pixels: {black_pixels}")
-            mask_path = project_folder / "output" / f"mask_colour_{i + 1}.png"
-            cv2.imwrite(str(mask_path), mask)
-            cv2.imwrite(
-            str(mask_path),
-            mask,
-            [cv2.IMWRITE_PNG_COMPRESSION, 0]
-            )
-            print(f"Saved mask: {mask_path.name}")
-
-        print(f"Quantized image saved to: {output_path}")
